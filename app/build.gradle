@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Jeder Build auf GitHub bekommt eine höhere Versionsnummer, damit Updates
+// sich über die alte App installieren lassen (Spielstände bleiben erhalten).
+def buildNr = (System.getenv('GITHUB_RUN_NUMBER') ?: '0') as int
+
+android {
+    namespace = 'com.tablebahn.app'
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = 'com.tablebahn.app'
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 70000 + buildNr
+        versionName = '7.0'
+    }
+
+    // Fester Schlüssel: Nur so kann eine neue APK die alte ersetzen.
+    signingConfigs {
+        release {
+            storeFile = file('tablebahn.keystore')
+            storePassword = 'tablebahn-spiel'
+            keyAlias = 'tablebahn'
+            keyPassword = 'tablebahn-spiel'
+            storeType = 'pkcs12'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}
