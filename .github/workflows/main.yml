@@ -1,0 +1,63 @@
+name: Android-APK bauen
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v5
+
+      - name: Projektordner finden
+        run: |
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -n1)
+          if [ -z "$F" ]; then echo "settings.gradle nicht gefunden"; exit 1; fi
+          echo "PROJ=$(dirname "$F")" >> "$GITHUB_ENV"
+          echo "Projekt liegt in: $(dirname "$F")"
+
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.14.3'
+
+      - name: APK bauen
+        working-directory: ${{ env.PROJ }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: APK benennen
+        working-directory: ${{ env.PROJ }}
+        run: |
+          VER=$(sed -n "s/.*versionName = '\(.*\)'.*/\1/p" app/build.gradle | head -n1)
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/Tablebahn-${VER}-Build${GITHUB_RUN_NUMBER}.apk"
+          echo "VER=${VER}" >> "$GITHUB_ENV"
+          ls -l "$GITHUB_WORKSPACE/out"
+
+      - name: APK als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tablebahn-${{ env.VER }}-Build${{ github.run_number }}
+          path: out/*.apk
+
+      - name: Release mit APK anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VER}-build${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" out/*.apk \
+            --target "$GITHUB_SHA" \
+            --title "Tablebahn ${VER} (Build ${GITHUB_RUN_NUMBER})" \
+            --notes "APK auf dem Handy herunterladen und installieren. Spielstände bleiben bei Updates erhalten." \
+            --latest
